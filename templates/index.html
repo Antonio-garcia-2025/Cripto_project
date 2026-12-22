@@ -34,6 +34,14 @@
                 <div class="rec-text">{{ data.motivo }}</div>
             </div>
 
+            <div class="price-box">
+                <div class="price-label">Historial del modelo (simulación)</div>
+                <div class="price-value">{{ ev.porcentaje }}%</div>
+                <div>{{ ev.aciertos }} de {{ ev.dias }} aciertos en los últimos {{ ev.dias }} días</div>
+                <div>Referencia (elegir siempre la dirección más frecuente): {{ ev.referencia }}%</div>
+                <div>Última evaluada (señal del {{ ev.ayer_fecha }}): predijo {{ ev.ayer_pred }}, fue {{ ev.ayer_real }} {{ "✅" if ev.ayer_ok else "❌" }}</div>
+            </div>
+
             <div class="footer">
                 {{ data.nota }}
             </div>
