@@ -1,5 +1,5 @@
 import os
-from functools import lru_cache
+import threading
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -17,7 +17,6 @@ def entrenar(datos):
     return modelo
 
 
-@lru_cache(maxsize=2)
 def evaluar(ultimo_dia, filas, dias=30):
     """Simula los últimos días: cada predicción usa solo datos anteriores."""
     historial = []
@@ -40,6 +39,29 @@ def evaluar(ultimo_dia, filas, dias=30):
         "ayer_real": "SUBE" if real else "BAJA",
         "ayer_ok": pred == real,
     }
+
+resultados = {}
+en_curso = set()
+candado = threading.Lock()
+
+
+def calcular(clave, filas):
+    try:
+        resultados[clave] = evaluar(clave, filas)
+    except Exception:
+        app.logger.exception("No se pudo calcular el historial")
+    finally:
+        en_curso.discard(clave)
+
+
+def historial_en_segundo_plano(clave, filas):
+    """Devuelve el historial si ya está listo; si no, lo calcula aparte."""
+    with candado:
+        if clave not in resultados and clave not in en_curso:
+            en_curso.add(clave)
+            threading.Thread(target=calcular, args=(clave, filas), daemon=True).start()
+    return resultados.get(clave)
+
 
 @app.route('/')
 @app.route('/predecir')
@@ -83,7 +105,7 @@ def predecir():
             (i.strftime("%Y-%m-%d"), *r)
             for i, r in zip(conocidos.index, conocidos[FEATURES + ["Target"]].itertuples(index=False))
         )
-        evaluacion = evaluar(filas[-1][0], filas)
+        evaluacion = historial_en_segundo_plano(filas[-1][0], filas)
 
         ultima_fila = X.tail(1)
         prediccion_manana = int(modelo.predict(ultima_fila)[0])
